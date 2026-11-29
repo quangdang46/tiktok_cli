@@ -328,9 +328,7 @@ class TestComments:
     @patch("tiktok_cli.core.discovery.comments")
     def test_limit_and_replies_flags(self, mock_comments):
         mock_comments.return_value = [COMMENT, COMMENT_REPLY]
-        result = runner.invoke(
-            DISCOVERY_APP, ["comments", "123", "-n", "5", "--replies"]
-        )
+        result = runner.invoke(DISCOVERY_APP, ["comments", "123", "-n", "5", "--replies"])
         assert result.exit_code == 0
         mock_comments.assert_called_once_with("123", limit=5, replies=True)
 
