@@ -9,6 +9,9 @@ import typer
 from typer.testing import CliRunner
 
 from tiktok_cli.commands import (
+    comments as comments_cmd,
+)
+from tiktok_cli.commands import (
     discover as discover_cmd,
 )
 from tiktok_cli.commands import (
@@ -26,7 +29,12 @@ from tiktok_cli.commands import (
 from tiktok_cli.commands import (
     trending as trending_cmd,
 )
-from tiktok_cli.commands._table import render_info, render_video_table
+from tiktok_cli.commands._table import (
+    render_comment_table,
+    render_comment_tree,
+    render_info,
+    render_video_table,
+)
 from tiktok_cli.core.errors import UserError
 
 # Discovery commands are suspended in cli.py (TikTok WAF) — test them via a
@@ -38,6 +46,8 @@ DISCOVERY_APP.command(name="list")(list_cmd.list_videos)
 DISCOVERY_APP.command(name="tag")(tag_cmd.tag)
 DISCOVERY_APP.command(name="trending")(trending_cmd.trending)
 DISCOVERY_APP.command(name="discover")(discover_cmd.discover)
+DISCOVERY_APP.command(name="comments")(comments_cmd.comments)
+DISCOVERY_APP.command(name="replies")(comments_cmd.replies)
 
 runner = CliRunner()
 
@@ -274,6 +284,118 @@ class TestTrending:
         result = runner.invoke(DISCOVERY_APP, ["trending"])
         assert result.exit_code == 1
         assert "tt not installed" in result.output + _stderr(result)
+
+
+COMMENT = {
+    "id": "7001",
+    "video_id": "7350000000000000001",
+    "text": "first!",
+    "author": "fan.one",
+    "author_nick": "Fan One",
+    "create_time": 1732100000,
+    "digg_count": 42,
+    "reply_count": 1,
+    "parent_id": "",
+    "url": "https://www.tiktok.com/@dev.daily/video/7350000000000000001",
+}
+
+COMMENT_REPLY = {
+    "id": "7002",
+    "video_id": "7350000000000000001",
+    "text": "nice",
+    "author": "fan.two",
+    "author_nick": "Fan Two",
+    "create_time": 1732100100,
+    "digg_count": 3,
+    "reply_count": 0,
+    "parent_id": "7001",
+    "url": "https://www.tiktok.com/@dev.daily/video/7350000000000000001",
+}
+
+
+class TestComments:
+    @patch("tiktok_cli.core.discovery.comments")
+    def test_table_and_defaults(self, mock_comments):
+        mock_comments.return_value = [COMMENT]
+        result = runner.invoke(DISCOVERY_APP, ["comments", "https://tiktok.com/@u/video/1"])
+        assert result.exit_code == 0, result.output
+        assert "first!" in result.output
+        assert "@fan.one" in result.output
+        mock_comments.assert_called_once_with(
+            "https://tiktok.com/@u/video/1", limit=50, replies=False
+        )
+
+    @patch("tiktok_cli.core.discovery.comments")
+    def test_limit_and_replies_flags(self, mock_comments):
+        mock_comments.return_value = [COMMENT, COMMENT_REPLY]
+        result = runner.invoke(
+            DISCOVERY_APP, ["comments", "123", "-n", "5", "--replies"]
+        )
+        assert result.exit_code == 0
+        mock_comments.assert_called_once_with("123", limit=5, replies=True)
+
+    @patch("tiktok_cli.core.discovery.comments")
+    def test_tree_render(self, mock_comments):
+        mock_comments.return_value = [COMMENT, COMMENT_REPLY]
+        result = runner.invoke(DISCOVERY_APP, ["comments", "123", "--tree"])
+        assert result.exit_code == 0, result.output
+        mock_comments.assert_called_once_with("123", limit=50, replies=True)
+        assert "@fan.one: first!" in result.output
+        assert "  @fan.two: nice" in result.output
+
+    @patch("tiktok_cli.core.discovery.comments")
+    def test_json(self, mock_comments):
+        mock_comments.return_value = [COMMENT]
+        result = runner.invoke(DISCOVERY_APP, ["comments", "123", "--json"])
+        assert result.exit_code == 0
+        assert json.loads(result.output) == [COMMENT]
+
+    @patch("tiktok_cli.core.discovery.comments")
+    def test_user_error(self, mock_comments):
+        mock_comments.side_effect = UserError("TikTok served a WAF challenge")
+        result = runner.invoke(DISCOVERY_APP, ["comments", "123"])
+        assert result.exit_code == 1
+        assert "WAF challenge" in result.output + _stderr(result)
+
+
+class TestReplies:
+    @patch("tiktok_cli.core.discovery.comment_replies")
+    def test_table(self, mock_replies):
+        mock_replies.return_value = [COMMENT_REPLY]
+        result = runner.invoke(DISCOVERY_APP, ["replies", "123", "7001"])
+        assert result.exit_code == 0, result.output
+        assert "nice" in result.output
+        mock_replies.assert_called_once_with("123", "7001", limit=50)
+
+    @patch("tiktok_cli.core.discovery.comment_replies")
+    def test_json(self, mock_replies):
+        mock_replies.return_value = [COMMENT_REPLY]
+        result = runner.invoke(DISCOVERY_APP, ["replies", "123", "7001", "--json"])
+        assert result.exit_code == 0
+        assert json.loads(result.output) == [COMMENT_REPLY]
+
+
+class TestCommentRenderers:
+    def test_comment_table(self):
+        out = render_comment_table([COMMENT, COMMENT_REPLY])
+        assert "first!" in out and "nice" in out
+        assert "@fan.one" in out and "@fan.two" in out
+        assert "42" in out
+
+    def test_comment_tree_nests_replies(self):
+        out = render_comment_tree([COMMENT, COMMENT_REPLY])
+        lines = out.splitlines()
+        assert lines[0].startswith("@fan.one")
+        assert lines[1].startswith("  @fan.two")
+
+    def test_comment_tree_orphans_become_roots(self):
+        orphan = dict(COMMENT_REPLY, parent_id="missing")
+        out = render_comment_tree([orphan])
+        assert "@fan.two" in out
+
+    def test_comment_renderers_empty(self):
+        assert render_comment_table([]) == "no comments"
+        assert render_comment_tree([]) == "no comments"
 
 
 class TestDiscover:

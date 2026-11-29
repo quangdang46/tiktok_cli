@@ -344,6 +344,28 @@ def tag_info(tag: str, session: Any | None = None) -> dict:
     }
 
 
+def comments(video: str, limit: int = 50, replies: bool = False) -> list[dict]:
+    """Comments under a video (`tt comments`).
+
+    ``video`` may be a post URL or a bare numeric id. With ``replies=True``
+    each comment that has replies is followed inline by its reply records
+    (``parent_id`` set), which is as close to a comment tree as the API
+    exposes — deeper nesting is not fetched.
+    """
+    args = ["comments", video.strip(), "-n", str(limit)]
+    if replies:
+        args.append("--replies")
+    return run_tt(args, timeout=300)
+
+
+def comment_replies(video: str, comment_id: str, limit: int = 50) -> list[dict]:
+    """Replies under one comment (`tt replies <video> <comment-id>`)."""
+    return run_tt(
+        ["replies", video.strip(), comment_id.strip(), "-n", str(limit)],
+        timeout=300,
+    )
+
+
 def hashtag_videos(tag: str, limit: int = 30) -> list[dict]:
     """Videos under a hashtag (`tt hashtag --videos`)."""
     return run_tt(["hashtag", _normalize_tag(tag), "--videos", "-n", str(limit)])

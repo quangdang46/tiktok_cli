@@ -410,3 +410,13 @@ video). Phần discovery đồ thị (search/trending/discover/comments,
 list video theo tag) cần signed API (`X-Gnarly` do JS web tính) →
 bắt buộc login/cookie residential hoặc headless browser → ngoài phạm
 vi no-login, giữ suspended.
+
+**Bổ sung (2026-11-29):** đã probe lại trực tiếp — SSR blob của trang
+post **không chứa comment** (chỉ có `commentCount` trong stats), và
+`/api/comment/list/` unsigned vẫn trả body rỗng (200, 0 byte) kể cả sau
+khi session có WAF cookies. `tt comments`/`tt replies` ký X-Bogus +
+msToken nhưng vẫn bị WAF chặn trên IP này (exit 4). Đã implement
+`tiktok comments <url> [-n] [--replies] [--tree] [--json]` và
+`tiktok replies <url> <comment-id>` làm wrapper mỏng quanh `tt` — hoạt
+động trên session residential nơi `tt` không bị gate; record có
+`parent_id` nên tree dựng lại được (API chỉ expose 1 level reply).

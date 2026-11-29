@@ -175,12 +175,16 @@ tiktok download <url> -o ./videos
 | `tiktok user <handle>` | Public profile stats — followers/following/hearts/videos, bio, verified/private. | `--json` |
 | `tiktok download <urls...>` | Save videos as mp4 (`<author>-<id>.<ext>`) and photo posts as images + `images.json`. Skips existing unless `--refresh`. | `-o/--output-dir`, `--refresh`, `--cookies-from-browser`, `--cookies` |
 | `tiktok tag <tag>` | Hashtag metadata — video/view counts, description. Metadata only; listing videos under a tag needs login. | `--json` |
+| `tiktok comments <url-or-id>` | Comments under a video. `--replies` expands threads inline; `--tree` renders an indented tree. | `-n/--limit`, `--replies`, `--tree`, `--json` |
+| `tiktok replies <url-or-id> <comment-id>` | Replies under one comment. | `-n/--limit`, `--json` |
 | `tiktok doctor` | Checks yt-dlp, ffmpeg, faster-whisper, mlx-whisper, cached models, `tt`, network, output dir. Exit 1 on missing core deps. | — |
 
 > `search`, `trending`, `discover` stay **suspended** — they need
 > TikTok's signed API plane, which is WAF-blocked for most IPs. `tag`
 > works because `/api/challenge/detail` answers unsigned once the
-> session carries WAF cookies. See Limitations.
+> session carries WAF cookies. `comments`/`replies` ride the same signed
+> plane via `tt` and are registered but expect WAF errors on gated IPs.
+> See Limitations.
 
 `tiktok transcript` and `batch` share the same options:
 

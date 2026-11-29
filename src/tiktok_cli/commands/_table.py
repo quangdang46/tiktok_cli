@@ -220,6 +220,77 @@ def render_tag(record: dict) -> str:
     return buf.getvalue().rstrip()
 
 
+def render_comment_table(records: list[dict]) -> str:
+    """Flat table for `tiktok comments` / `tiktok replies`."""
+    if not records:
+        return "no comments"
+    buf = io.StringIO()
+    console = Console(file=buf, width=100, highlight=False)
+    table = Table(box=None, pad_edge=False, show_edge=False)
+    table.add_column("#", justify="right", style="dim")
+    table.add_column("Author")
+    table.add_column("Likes", justify="right")
+    table.add_column("Replies", justify="right")
+    table.add_column("Text", overflow="ellipsis", max_width=_DESC_MAX)
+    table.add_column("ID", style="dim")
+    for i, rec in enumerate(records, 1):
+        author = _dig(rec, "author") or _dig(rec, "author_nick") or "?"
+        table.add_row(
+            str(i),
+            f"@{author}" if not str(author).startswith("@") else str(author),
+            _fmt_count(_dig(rec, "digg_count", "like_count")),
+            _fmt_count(_dig(rec, "reply_count")),
+            str(_dig(rec, "text") or "").replace("\n", " "),
+            str(_dig(rec, "id") or ""),
+        )
+    console.print(table)
+    return buf.getvalue().rstrip()
+
+
+def render_comment_tree(records: list[dict]) -> str:
+    """Indented comment tree for `tiktok comments --tree`.
+
+    Roots are records with no ``parent_id`` (or a parent not present in the
+    set); children nest under their parent by ``id``. Reply order follows the
+    input order, which is the API's own ranking.
+    """
+    if not records:
+        return "no comments"
+    by_id = {str(_dig(r, "id") or ""): r for r in records if _dig(r, "id")}
+    children: dict[str, list[dict]] = {}
+    roots: list[dict] = []
+    for rec in records:
+        parent = str(_dig(rec, "parent_id") or "")
+        if parent and parent in by_id:
+            children.setdefault(parent, []).append(rec)
+        else:
+            roots.append(rec)
+
+    lines: list[str] = []
+    seen: set[str] = set()
+
+    def walk(rec: dict, depth: int) -> None:
+        rid = str(_dig(rec, "id") or "")
+        if rid and rid in seen:
+            return
+        if rid:
+            seen.add(rid)
+        author = _dig(rec, "author_nick") or _dig(rec, "author") or "?"
+        handle = _dig(rec, "author") or ""
+        label = f"@{handle}" if handle else str(author)
+        text = str(_dig(rec, "text") or _dig(rec, "desc") or "").replace("\n", " ")
+        digg = _fmt_count(_dig(rec, "digg_count", "like_count"))
+        replies_n = _dig(rec, "reply_count")
+        suffix = f"  ({digg} likes" + (f", {replies_n} replies" if replies_n else "") + ")"
+        lines.append(f"{'  ' * depth}{label}: {text}{suffix}")
+        for child in children.get(rid, []):
+            walk(child, depth + 1)
+
+    for root in roots:
+        walk(root, 0)
+    return "\n".join(lines)
+
+
 def emit_records(records: list[dict], *, as_json: bool) -> None:
     """Print records as a table, or raw JSON with --json."""
     if as_json:

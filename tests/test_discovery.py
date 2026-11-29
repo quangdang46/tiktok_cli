@@ -318,6 +318,46 @@ class TestTtBackedHelpers:
             "--quiet",
         ]
 
+    def test_comments(self):
+        with self._run() as run:
+            discovery.comments("https://www.tiktok.com/@u/video/123", limit=10)
+        assert run.call_args.args[0] == [
+            "tt",
+            "comments",
+            "https://www.tiktok.com/@u/video/123",
+            "-n",
+            "10",
+            "--output",
+            "jsonl",
+            "--quiet",
+        ]
+
+    def test_comments_replies_flag(self):
+        with self._run() as run:
+            discovery.comments("123", replies=True)
+        argv = run.call_args.args[0]
+        assert "--replies" in argv
+        assert argv[argv.index("--replies") + 1 :] == [
+            "--output",
+            "jsonl",
+            "--quiet",
+        ]
+
+    def test_comment_replies(self):
+        with self._run() as run:
+            discovery.comment_replies("123", "456", limit=3)
+        assert run.call_args.args[0] == [
+            "tt",
+            "replies",
+            "123",
+            "456",
+            "-n",
+            "3",
+            "--output",
+            "jsonl",
+            "--quiet",
+        ]
+
 
 class TestDiscover:
     def _argv(self, seeds, **kw):
