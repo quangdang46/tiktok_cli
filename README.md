@@ -174,17 +174,26 @@ tiktok download <url> -o ./videos
 | `tiktok list <handle>` | A user's public videos (flat playlist, no per-video fetch). | `-n/--limit`, `--json`, `--cookies-from-browser`, `--cookies` |
 | `tiktok user <handle>` | Public profile stats — followers/following/hearts/videos, bio, verified/private. | `--json` |
 | `tiktok download <urls...>` | Save videos as mp4 (`<author>-<id>.<ext>`) and photo posts as images + `images.json`. Skips existing unless `--refresh`. | `-o/--output-dir`, `--refresh`, `--cookies-from-browser`, `--cookies` |
-| `tiktok tag <tag>` | Hashtag metadata — video/view counts, description. Metadata only; listing videos under a tag needs login. | `--json` |
-| `tiktok comments <url-or-id>` | Comments under a video. `--replies` expands threads inline; `--tree` renders an indented tree. | `-n/--limit`, `--replies`, `--tree`, `--json` |
+| `tiktok tag <tag>` | Hashtag metadata — video/view counts, description. `--videos` lists posts under the tag. | `--videos`, `-n/--limit`, `--json` |
+| `tiktok comments <url-or-id>` | Comments under a video (signed `/api/comment/list/`). `--replies` expands threads inline; `--tree` renders an indented tree. | `-n/--limit`, `--replies`, `--tree`, `--json` |
 | `tiktok replies <url-or-id> <comment-id>` | Replies under one comment. | `-n/--limit`, `--json` |
+| `tiktok reposts <handle>` | Videos a user has reposted, newest first. | `-n/--limit`, `--json` |
+| `tiktok stories <handle>` | A user's active stories (expire ~24h). | `-n/--limit`, `--json` |
+| `tiktok followers <handle>` | A user's followers. | `-n/--limit`, `--json` |
+| `tiktok following <handle>` | A user's following list. | `-n/--limit`, `--json` |
+| `tiktok highlights <handle>` | A user's public collections/highlights. | `-n/--limit`, `--json` |
+| `tiktok collection <id>` | Videos inside one public collection (id from `highlights`). | `-n/--limit`, `--json` |
+| `tiktok trending` | For-You recommendations (`/api/recommend/item_list/`). Fresh batch per call — no cursor pagination. | `-n/--limit`, `--json` |
+| `tiktok music <id-or-url>` | Sound metadata — title, artist, duration, video count. | `--json` |
 | `tiktok doctor` | Checks yt-dlp, ffmpeg, faster-whisper, mlx-whisper, cached models, `tt`, network, output dir. Exit 1 on missing core deps. | — |
 
-> `search`, `trending`, `discover` stay **suspended** — they need
-> TikTok's signed API plane, which is WAF-blocked for most IPs. `tag`
-> works because `/api/challenge/detail` answers unsigned once the
-> session carries WAF cookies. `comments`/`replies` ride the same signed
-> plane via `tt` and are registered but expect WAF errors on gated IPs.
-> See Limitations.
+> `search` and `discover` stay **suspended** — they need a TikTok search
+> session. Everything else on the `/api/*` plane works: `comments`,
+> `replies`, `trending`, `tag --videos`, and the social commands
+> (`reposts`/`stories`/`followers`/`following`/`highlights`/`collection`/
+> `music`) all seal requests with a pure-Python X-Dynosaur/X-Gnarly signer
+> (`core/tiktok_sign`) — no login, no `tt` binary required. See
+> Limitations.
 
 `tiktok transcript` and `batch` share the same options:
 
@@ -320,17 +329,18 @@ the audio transcript still succeeds and a warning goes to stderr.
   TikTok extractor; when TikTok breaks it, upgrade yt-dlp
   (`uv tool install --force ...`) and re-run `tiktok doctor` to check
   the version.
-- **Graph discovery is unavailable without login.** `search`,
-  `trending`, `discover`, and video lists under a hashtag depend on
-  TikTok's signed API plane (`/api/search/...`, item lists), which
-  answers anonymous requests with an empty body unless the request
-  carries an `X-Gnarly` signature computed by TikTok's web JS —
-  verified 2026-11. `tag` still works: `/api/challenge/detail` is the
-  one endpoint that answers unsigned once the session holds WAF
-  cookies. What *does* work anonymously: post pages and profile pages
-  (SSR hydration blob, which
-  `info`/`list`/`user`/`download`/`transcript` use) and yt-dlp's
-  extractor. `tt`-backed code and tests remain in the repo.
+- **Graph discovery is limited without login.** `search` and `discover`
+  depend on TikTok's search session (`search_id`, elevated signing) and
+  stay suspended. Everything else on the API plane works anonymously:
+  post pages and profile pages (SSR hydration blob), yt-dlp's extractor,
+  and the signed-`/api/*` commands — `comments`, `replies`, `trending`,
+  `tag --videos`, `music`, and the social commands (`reposts`,
+  `stories`, `followers`, `following`, `highlights`, `collection`) —
+  which seal requests with a vendored pure-Python X-Dynosaur/X-Gnarly
+  signer (`core/tiktok_sign`). If TikTok revs the webmssdk bundle the
+  signature breaks and those commands start returning empty-response
+  errors — re-vendor `tiktok_sign.py` from upstream. `tt`-backed code
+  for `search`/`discover` remains in the repo.
 - **No captions + `--whisper never`** yields `no-captions`: metadata and
   an index entry exist, but no transcript file.
 - **Slideshow images are best-effort.** Depends on TikTok's public JS

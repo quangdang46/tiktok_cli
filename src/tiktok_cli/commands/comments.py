@@ -1,4 +1,4 @@
-"""`tiktok comments` — comments under a video via `tt comments`."""
+"""`tiktok comments` / `tiktok replies` — native signed /api/comment/list/."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from tiktok_cli.commands._table import (
     render_comment_tree,
     user_error_exit,
 )
-from tiktok_cli.core import discovery
+from tiktok_cli.core import social
 from tiktok_cli.core.errors import UserError
 
 
@@ -26,7 +26,7 @@ def comments(
     json_out: bool = typer.Option(False, "--json", help="Print raw JSON instead"),
 ) -> None:
     try:
-        records = discovery.comments(video, limit=limit, replies=replies or tree)
+        records = social.video_comments(video, limit=limit, replies=replies or tree)
     except UserError as exc:
         user_error_exit(exc)
     if json_out:
@@ -44,7 +44,7 @@ def replies(
     json_out: bool = typer.Option(False, "--json", help="Print raw JSON instead"),
 ) -> None:
     try:
-        records = discovery.comment_replies(video, comment_id, limit=limit)
+        records = social.comment_replies(video, comment_id, limit=limit)
     except UserError as exc:
         user_error_exit(exc)
     if json_out:

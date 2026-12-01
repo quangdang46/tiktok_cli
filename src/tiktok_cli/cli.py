@@ -4,17 +4,13 @@ Command modules are imported eagerly but MUST keep heavy deps
 (yt_dlp, faster_whisper, mlx_whisper) lazy — imported inside functions —
 so `tiktok --help` stays fast.
 
-Discovery commands search/trending/discover stay SUSPENDED: they rely
-on TikTok's signed API plane, which is aggressively WAF-blocked for most
-IPs. info/list/user work — info prefers the SSR page blob with yt-dlp as
-fallback, list uses yt-dlp's flat profile playlist, user reads the
-profile page's SSR blob. tag works too: /api/challenge/detail answers
-unsigned once the session carries WAF cookies. comments/replies ride the
-same signed API plane as search — registered but expect exit-4-style WAF
-errors on gated IPs; they work from residential sessions where `tt`
-succeeds. The remaining tt-backed modules stay in ``commands/`` +
-``core/discovery.py`` with full test coverage — re-enable by restoring
-the imports and registrations below.
+Discovery commands search/discover stay SUSPENDED: they rely on TikTok's
+signed API plane endpoints that demand a search session. trending works —
+``/api/recommend/item_list`` answers once requests are sealed with the
+vendored X-Dynosaur/X-Gnarly signer (``core.tiktok_sign``), which also
+powers the social commands (reposts/stories/followers/following/
+highlights/collection), native comments/replies, ``tag --videos`` and
+``music``. info/list/user keep the SSR page blob with yt-dlp fallback.
 """
 
 import typer
@@ -26,8 +22,11 @@ from tiktok_cli.commands import (
     download,
     info,
     list_cmd,
+    music,
+    social,
     tag,
     transcript,
+    trending,
     user,
 )
 
@@ -54,3 +53,11 @@ app.command(name="download")(download.download)
 app.command(name="tag")(tag.tag)
 app.command(name="comments")(comments.comments)
 app.command(name="replies")(comments.replies)
+app.command(name="reposts")(social.reposts)
+app.command(name="stories")(social.stories)
+app.command(name="followers")(social.followers)
+app.command(name="following")(social.following)
+app.command(name="highlights")(social.highlights)
+app.command(name="collection")(social.collection_items_cmd)
+app.command(name="trending")(trending.trending)
+app.command(name="music")(music.music)

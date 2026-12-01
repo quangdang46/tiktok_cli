@@ -256,31 +256,31 @@ class TestTag:
 
 
 class TestTrending:
-    @patch("tiktok_cli.core.discovery.trending")
-    def test_table_and_default_limit(self, mock_trending):
-        mock_trending.return_value = [VIDEO]
+    @patch("tiktok_cli.core.social.recommend_feed")
+    def test_table_and_default_limit(self, mock_feed):
+        mock_feed.return_value = [VIDEO]
         result = runner.invoke(DISCOVERY_APP, ["trending"])
         assert result.exit_code == 0, result.output
         assert "dev.daily" in result.output
-        mock_trending.assert_called_once_with(limit=20)
+        mock_feed.assert_called_once_with(limit=20)
 
-    @patch("tiktok_cli.core.discovery.trending")
-    def test_limit_flag(self, mock_trending):
-        mock_trending.return_value = [VIDEO]
+    @patch("tiktok_cli.core.social.recommend_feed")
+    def test_limit_flag(self, mock_feed):
+        mock_feed.return_value = [VIDEO]
         result = runner.invoke(DISCOVERY_APP, ["trending", "-n", "3"])
         assert result.exit_code == 0
-        mock_trending.assert_called_once_with(limit=3)
+        mock_feed.assert_called_once_with(limit=3)
 
-    @patch("tiktok_cli.core.discovery.trending")
-    def test_json(self, mock_trending):
-        mock_trending.return_value = [VIDEO]
+    @patch("tiktok_cli.core.social.recommend_feed")
+    def test_json(self, mock_feed):
+        mock_feed.return_value = [VIDEO]
         result = runner.invoke(DISCOVERY_APP, ["trending", "--json"])
         assert result.exit_code == 0
         assert json.loads(result.output) == [VIDEO]
 
-    @patch("tiktok_cli.core.discovery.trending")
-    def test_user_error(self, mock_trending):
-        mock_trending.side_effect = UserError("tt not installed — install it")
+    @patch("tiktok_cli.core.social.recommend_feed")
+    def test_user_error(self, mock_feed):
+        mock_feed.side_effect = UserError("tt not installed — install it")
         result = runner.invoke(DISCOVERY_APP, ["trending"])
         assert result.exit_code == 1
         assert "tt not installed" in result.output + _stderr(result)
@@ -314,60 +314,60 @@ COMMENT_REPLY = {
 
 
 class TestComments:
-    @patch("tiktok_cli.core.discovery.comments")
-    def test_table_and_defaults(self, mock_comments):
-        mock_comments.return_value = [COMMENT]
+    @patch("tiktok_cli.core.social.video_comments")
+    def test_table_and_defaults(self, mock_vcomments):
+        mock_vcomments.return_value = [COMMENT]
         result = runner.invoke(DISCOVERY_APP, ["comments", "https://tiktok.com/@u/video/1"])
         assert result.exit_code == 0, result.output
         assert "first!" in result.output
         assert "@fan.one" in result.output
-        mock_comments.assert_called_once_with(
+        mock_vcomments.assert_called_once_with(
             "https://tiktok.com/@u/video/1", limit=50, replies=False
         )
 
-    @patch("tiktok_cli.core.discovery.comments")
-    def test_limit_and_replies_flags(self, mock_comments):
-        mock_comments.return_value = [COMMENT, COMMENT_REPLY]
+    @patch("tiktok_cli.core.social.video_comments")
+    def test_limit_and_replies_flags(self, mock_vcomments):
+        mock_vcomments.return_value = [COMMENT, COMMENT_REPLY]
         result = runner.invoke(DISCOVERY_APP, ["comments", "123", "-n", "5", "--replies"])
         assert result.exit_code == 0
-        mock_comments.assert_called_once_with("123", limit=5, replies=True)
+        mock_vcomments.assert_called_once_with("123", limit=5, replies=True)
 
-    @patch("tiktok_cli.core.discovery.comments")
-    def test_tree_render(self, mock_comments):
-        mock_comments.return_value = [COMMENT, COMMENT_REPLY]
+    @patch("tiktok_cli.core.social.video_comments")
+    def test_tree_render(self, mock_vcomments):
+        mock_vcomments.return_value = [COMMENT, COMMENT_REPLY]
         result = runner.invoke(DISCOVERY_APP, ["comments", "123", "--tree"])
         assert result.exit_code == 0, result.output
-        mock_comments.assert_called_once_with("123", limit=50, replies=True)
+        mock_vcomments.assert_called_once_with("123", limit=50, replies=True)
         assert "@fan.one: first!" in result.output
         assert "  @fan.two: nice" in result.output
 
-    @patch("tiktok_cli.core.discovery.comments")
-    def test_json(self, mock_comments):
-        mock_comments.return_value = [COMMENT]
+    @patch("tiktok_cli.core.social.video_comments")
+    def test_json(self, mock_vcomments):
+        mock_vcomments.return_value = [COMMENT]
         result = runner.invoke(DISCOVERY_APP, ["comments", "123", "--json"])
         assert result.exit_code == 0
         assert json.loads(result.output) == [COMMENT]
 
-    @patch("tiktok_cli.core.discovery.comments")
-    def test_user_error(self, mock_comments):
-        mock_comments.side_effect = UserError("TikTok served a WAF challenge")
+    @patch("tiktok_cli.core.social.video_comments")
+    def test_user_error(self, mock_vcomments):
+        mock_vcomments.side_effect = UserError("TikTok served a WAF challenge")
         result = runner.invoke(DISCOVERY_APP, ["comments", "123"])
         assert result.exit_code == 1
         assert "WAF challenge" in result.output + _stderr(result)
 
 
 class TestReplies:
-    @patch("tiktok_cli.core.discovery.comment_replies")
-    def test_table(self, mock_replies):
-        mock_replies.return_value = [COMMENT_REPLY]
+    @patch("tiktok_cli.core.social.comment_replies")
+    def test_table(self, mock_creplies):
+        mock_creplies.return_value = [COMMENT_REPLY]
         result = runner.invoke(DISCOVERY_APP, ["replies", "123", "7001"])
         assert result.exit_code == 0, result.output
         assert "nice" in result.output
-        mock_replies.assert_called_once_with("123", "7001", limit=50)
+        mock_creplies.assert_called_once_with("123", "7001", limit=50)
 
-    @patch("tiktok_cli.core.discovery.comment_replies")
-    def test_json(self, mock_replies):
-        mock_replies.return_value = [COMMENT_REPLY]
+    @patch("tiktok_cli.core.social.comment_replies")
+    def test_json(self, mock_creplies):
+        mock_creplies.return_value = [COMMENT_REPLY]
         result = runner.invoke(DISCOVERY_APP, ["replies", "123", "7001", "--json"])
         assert result.exit_code == 0
         assert json.loads(result.output) == [COMMENT_REPLY]

@@ -291,6 +291,58 @@ def render_comment_tree(records: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def render_user_table(records: list[dict]) -> str:
+    """Flat table for follower/following user records (`tiktok followers`)."""
+    if not records:
+        return "no users"
+    buf = io.StringIO()
+    console = Console(file=buf, width=100, highlight=False)
+    table = Table(box=None, pad_edge=False, show_edge=False)
+    table.add_column("#", justify="right", style="dim")
+    table.add_column("Handle")
+    table.add_column("Name")
+    table.add_column("Verified", justify="center")
+    table.add_column("Followers", justify="right")
+    table.add_column("Videos", justify="right")
+    table.add_column("Bio", overflow="ellipsis", max_width=_DESC_MAX)
+    for i, rec in enumerate(records, 1):
+        table.add_row(
+            str(i),
+            f"@{rec.get('handle') or ''}",
+            str(rec.get("nickname") or ""),
+            "yes" if rec.get("verified") else "",
+            _fmt_count(rec.get("follower_count")),
+            _fmt_count(rec.get("video_count")),
+            str(rec.get("signature") or "").replace("\n", " "),
+        )
+    console.print(table)
+    return buf.getvalue().rstrip()
+
+
+def render_collection_table(records: list[dict]) -> str:
+    """Flat table for profile collections/highlights (`tiktok highlights`)."""
+    if not records:
+        return "no collections"
+    buf = io.StringIO()
+    console = Console(file=buf, width=100, highlight=False)
+    table = Table(box=None, pad_edge=False, show_edge=False)
+    table.add_column("#", justify="right", style="dim")
+    table.add_column("Name")
+    table.add_column("Items", justify="right")
+    table.add_column("ID", style="dim")
+    table.add_column("URL", style="dim", overflow="ellipsis")
+    for i, rec in enumerate(records, 1):
+        table.add_row(
+            str(i),
+            str(rec.get("name") or ""),
+            _fmt_count(rec.get("count")),
+            str(rec.get("id") or ""),
+            str(rec.get("url") or ""),
+        )
+    console.print(table)
+    return buf.getvalue().rstrip()
+
+
 def emit_records(records: list[dict], *, as_json: bool) -> None:
     """Print records as a table, or raw JSON with --json."""
     if as_json:
